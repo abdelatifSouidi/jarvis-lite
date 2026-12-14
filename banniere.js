@@ -26,12 +26,26 @@ function art(){
   for(let z=0;z<4;z++){c.beginPath();c.moveTo(0,1000);for(let x=0;x<=1000;x+=10)c.lineTo(x,802+z*48+Math.sin(x/112+z)*27+Math.sin(x/39+z*.5)*10+r()*12);c.lineTo(1000,1000);c.fillStyle=color(p[0],.46+z*.16);c.fill()}
   c.save();c.translate(226,865);c.fillStyle='#070810';c.strokeStyle=color(p[3],.45);c.lineWidth=1.5;c.beginPath();c.moveTo(-41,105);c.quadraticCurveTo(-48,33,-27,-3);c.lineTo(-14,-18);c.bezierCurveTo(-35,-60,15,-77,23,-47);c.quadraticCurveTo(32,-33,17,-16);c.quadraticCurveTo(44,0,49,105);c.closePath();c.fill();c.stroke();c.restore();
   c.save();c.globalCompositeOperation='screen';for(let i=0;i<200;i++){const x=r()*1000,y=r()*1000,k=r()*2.2+.22;glow(c,x,y,k*4,p[2],r()*.32);c.fillStyle=color(p[3],r()*.7);c.fillRect(x,y,k,k)}c.restore();
-  let label=by('titleText').value.trim();if(label){c.textAlign='center';c.textBaseline='middle';let size=152;do{c.font='900 '+size+'px Georgia, serif';size-=4}while(c.measureText(label).width>850&&size>26);c.lineJoin='round';c.lineWidth=5;c.strokeStyle=p[0];c.strokeText(label,500,500);c.shadowColor=p[2];c.shadowBlur=27;c.fillStyle=p[3];c.fillText(label,500,500)}
   source=base;kind='art';
 }
 function duration(){const s=clamp(Number(by('seconds').value)||5,1,12);return kind==='video'&&Number.isFinite(video.duration)?Math.min(s,Math.max(.05,video.duration-startAt())):s}
 function startAt(){return Number.isFinite(video.duration)?clamp(Number(by('start').value)||0,0,Math.max(0,video.duration-.05)):0}
 const particles=Array.from({length:80},(_,i)=>{const r=rng(i*421+7);return [r(),r(),r(),r()]});
+function drawOverlay(c,w){
+  const label=by('titleText').value.trim();if(!label)return;
+  c.save();
+  let size=w*Number(by('textSize').value)/100;
+  const setFont=()=>{c.font='900 '+size+'px Georgia, serif'};
+  setFont();const max=w*.90,initialWidth=c.measureText(label).width;
+  if(initialWidth>max){size*=max/initialWidth;setFont()}
+  const width=c.measureText(label).width, pad=w*.03;
+  const x=clamp(w*Number(by('textX').value)/100,pad+width/2,w-pad-width/2);
+  const y=clamp(w*Number(by('textY').value)/100,pad+size*.62,w-pad-size*.62);
+  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  c.strokeStyle='#111324';c.lineWidth=Math.max(1,size*.08);c.strokeText(label,x,y);
+  c.shadowColor='#080a15';c.shadowBlur=size*.22;c.shadowOffsetY=size*.04;
+  c.fillStyle=by('textColor').value;c.fillText(label,x,y);c.restore();
+}
 function render(out,t=0,still=false){
   if(!source)return;
   const c=out.getContext('2d',{alpha:false}),w=out.width;
@@ -46,6 +60,7 @@ function render(out,t=0,still=false){
   if(mode==='zoom'||mode==='drift'){const p=palettes[by('theme').value];c.save();c.globalCompositeOperation='screen';
     for(const [x,y,a,b] of particles){const xx=((x+Math.sin((t+y)*2*Math.PI)*.032+1)%1)*w,yy=((y-t*(.10+a*.11)+1)%1)*w;const d=(.0008+b*.002)*w;c.fillStyle=color(p[3],.2+.63*b);c.beginPath();c.ellipse(xx,yy,d*.5,d,0,0,Math.PI*2);c.fill()}c.restore();
   }
+  drawOverlay(c,w);
 }
 function stop(){epoch++;playing=false;cancelAnimationFrame(raf);video.pause();by('play').textContent='Lire l’aperçu'}
 function clearOutputs(){for(const u of outputUrls)URL.revokeObjectURL(u);outputUrls=[];by('output').replaceChildren()}
@@ -59,8 +74,7 @@ function lock(on){busy=on;for(const e of document.querySelectorAll('button,input
 function changeArt(newSeed){if(busy)return;stop();if(assetUrl){URL.revokeObjectURL(assetUrl);assetUrl=''}video.removeAttribute('src');video.load();by('media').value='';if(newSeed)seed=(Date.now()^Math.floor(Math.random()*1e8))|0;art();by('start').disabled=true;update();status('Visuel créé.')}
 by('generate').onclick=()=>changeArt(false);by('variant').onclick=()=>changeArt(true);
 by('theme').onchange=()=>{if(kind==='art')changeArt(false)};
-by('titleText').oninput=()=>{if(kind==='art'&&!busy){art();update()}};
-for(const id of ['offsetX','offsetY','motion'])by(id).oninput=update;
+for(const id of ['offsetX','offsetY','motion','titleText','textX','textY','textSize','textColor'])by(id).oninput=update;
 by('start').onchange=async()=>{stop();try{await seek(startAt());update()}catch(e){status(e.message)}};
 by('media').onchange=async()=>{
   const f=by('media').files[0];if(!f||busy)return;stop();const isVideo=f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(f.name);
@@ -119,9 +133,9 @@ by('vid').onclick=async()=>{
   }catch(e){status('Export impossible : '+e.message+' Essaie 540 px ou Chrome sur ordinateur.')}finally{video.pause();cleanup();lock(false)}
 };
 function makePrompt(mode){
-  const idea=by('idea').value.trim(), label=by('titleText').value.trim();
+  const idea=by('idea').value.trim();
   if(!idea){status('Écris ta description avant de créer le prompt.');by('idea').focus();return ''}
-  if(mode==='image')return 'Crée cette image :\n'+idea+'\n\nFormat final : carré 1:1, haute définition. Une seule composition continue qui sera découpée en quatre carrés ; ne dessine pas de grille, de bordures ni de filigrane.'+(label?' Intègre ce texte exact : « '+label+' ».':' N’ajoute aucun nom, titre ou texte non demandé.');
+  if(mode==='image')return 'Crée cette image :\n'+idea+'\n\nFormat final : carré 1:1, haute définition. Une seule composition continue qui sera découpée en quatre carrés ; ne dessine pas de grille, de bordures ni de filigrane. N’ajoute aucun nom, titre ou texte non demandé.';
   return 'Anime mon image de référence sur cinq secondes en carré 1:1. Respecte cette description :\n'+idea+'\nGarde la composition, le cadrage et les éventuels textes stables. Un seul plan, pas de grille, pas de transition.';
 }
 async function copyPrompt(mode){
