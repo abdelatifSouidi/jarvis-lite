@@ -31,6 +31,46 @@ function art(){
 function duration(){const s=clamp(Number(by('seconds').value)||5,1,12);return kind==='video'&&Number.isFinite(video.duration)?Math.min(s,Math.max(.05,video.duration-startAt())):s}
 function startAt(){return Number.isFinite(video.duration)?clamp(Number(by('start').value)||0,0,Math.max(0,video.duration-.05)):0}
 const particles=Array.from({length:80},(_,i)=>{const r=rng(i*421+7);return [r(),r(),r(),r()]});
+const FX=420, fx=canv(FX), fxctx=fx.getContext('2d'), TAU=Math.PI*2;
+const effectSeeds=Array.from({length:94},(_,i)=>{const r=rng(i*607+131);return [r(),r(),r(),r(),r()]});
+function cinematic(c,w,t,mode){
+  const k=Number(by('intensity').value)/100;if(k<=0)return;
+  const g=fxctx;g.clearRect(0,0,FX,FX);g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  if(mode==='fire'){
+    const f=.58+.24*Math.sin(TAU*(3*t+.14))+.13*Math.sin(TAU*(7*t+.38))+.05*Math.sin(TAU*11*t);
+    const floor=g.createLinearGradient(0,FX*.55,0,FX);floor.addColorStop(0,'#ff432000');floor.addColorStop(.71,color('#fa4218',k*(.09+.18*f)));floor.addColorStop(1,color('#ff711c',k*(.25+.26*f)));
+    g.fillStyle=floor;g.fillRect(0,0,FX,FX);
+    g.save();g.globalCompositeOperation='screen';
+    for(let i=0;i<34;i++){
+      const [x,o,v,d,b]=effectSeeds[i],p=(o+t*(1+(i%2)))%1;
+      const amp=Math.sin(Math.PI*p)**1.6,k1=k*(.4+.6*v),len=FX*(.10+.28*v)*amp,xx=FX*x,yy=FX*(1.025-.09*b);
+      if(len<5)continue;
+      const lean=FX*(.04+v*.025)*Math.sin(TAU*(p+o)),width=FX*(.015+.05*d);
+      const grad=g.createLinearGradient(0,yy-len,0,yy);grad.addColorStop(0,'#ff450000');grad.addColorStop(.27,color('#e83c14',k1*.18));grad.addColorStop(.66,color('#ff661c',k1*.38));grad.addColorStop(1,color('#ffc063',k1*.51));
+      g.fillStyle=grad;g.beginPath();g.moveTo(xx-width,yy);
+      g.bezierCurveTo(xx-width*.42,yy-len*.38,xx+lean-width*.75,yy-len*.66,xx+lean,yy-len);
+      g.bezierCurveTo(xx+lean+width*.2,yy-len*.6,xx+width*.95,yy-len*.35,xx+width,yy);g.closePath();g.fill();
+    }
+    for(let i=0;i<68;i++){
+      const [x,o,v,d,b]=effectSeeds[i+20],p=(o+t*(1+(i%3===0)))%1,life=Math.sin(Math.PI*p)**1.2;
+      const xx=FX*(x+Math.sin(TAU*(p*.9+b))*(.02+.045*v)),yy=FX*(1.05-p*(.42+.59*v));const rad=.4+1.6*d;
+      g.strokeStyle=color(i%4===0?'#fff5b4':'#ff9b37',life*k*(.42+.5*b));g.lineWidth=rad;g.lineCap='round';g.beginPath();g.moveTo(xx,yy);g.lineTo(xx-(b-.35)*4,yy+rad*(1+v*3));g.stroke();
+    }
+    g.restore();
+  }else{
+    const p=(t*2)%1;const a= Math.exp(-((p-.2)**2)/.00011)+.61*Math.exp(-((p-.248)**2)/.00007);
+    const mid=FX*(.45+.23*Math.sin(TAU*t));glow(g,mid,FX*.26,FX*.54,'#8775ff',k*(.1+.44*a));
+    g.globalCompositeOperation='screen';
+    if(a>.045){
+      const offset=t<.5?0:11;
+      function bolt(x,y,n,drop,seed,weight){const rnd=rng(seed);g.beginPath();g.moveTo(x,y);for(let i=0;i<n;i++){x+=(rnd()-.49)*drop*1.35;y+=drop*(.65+rnd()*.7);g.lineTo(x,y);if(i===4&&weight>1){g.moveTo(x,y);g.lineTo(x+drop*2,y+drop*.9);g.lineTo(x+drop*3,y+drop*2);g.moveTo(x,y)}}g.strokeStyle=color('#8273fd',k*a*.67);g.lineWidth=weight*4;g.stroke();g.strokeStyle=color('#fff2ff',k*a*.93);g.lineWidth=weight;g.stroke()}
+      bolt(FX*(.5-offset*.02),-5,16,19,2558+offset,1.55);
+    }
+    g.globalCompositeOperation='source-over';
+    for(let i=0;i<9;i++){const [x,o,v,d,b]=effectSeeds[i],xx=FX*(x+.10*Math.sin(TAU*(t+o))),yy=FX*(.28+v*.59);g.save();g.translate(xx,yy);g.scale(1.7,.32);glow(g,0,0,FX*(.18+d*.27),'#15132b',k*(.16+.2*b));g.restore()}
+  }
+  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='medium';c.drawImage(fx,0,0,w,w);c.restore();
+}
 function drawOverlay(c,w){
   const label=by('titleText').value.trim();if(!label)return;
   c.save();
@@ -52,7 +92,7 @@ function render(out,t=0,still=false){
   const [sw,sh]=sourceSize(source);
   if(!sw||!sh||kind==='video'&&video.readyState<2)return;
   const mode=still||kind==='video'?'none':by('motion').value;
-  const m=0.5-0.5*Math.cos(t*2*Math.PI), zoom=mode==='zoom'?1+0.12*m:mode==='pan'?1.13:mode==='drift'?1.09:1;
+  const m=0.5-0.5*Math.cos(t*2*Math.PI), zoom=mode==='zoom'?1+0.12*m:mode==='pan'?1.13:mode==='drift'?1.09:(mode==='fire'||mode==='storm')?1+.025*m:1;
   const side=Math.min(sw,sh)/zoom,mx=sw-side,my=sh-side;
   const ox=clamp(mx*(Number(by('offsetX').value)/100)+(mode==='pan'?Math.sin(t*2*Math.PI)*side*.052:mode==='drift'?Math.sin(t*2*Math.PI)*side*.025:0),0,mx);
   const oy=clamp(my*(Number(by('offsetY').value)/100)+(mode==='drift'?Math.cos(t*2*Math.PI)*side*.025:0),0,my);
@@ -60,6 +100,7 @@ function render(out,t=0,still=false){
   if(mode==='zoom'||mode==='drift'){const p=palettes[by('theme').value];c.save();c.globalCompositeOperation='screen';
     for(const [x,y,a,b] of particles){const xx=((x+Math.sin((t+y)*2*Math.PI)*.032+1)%1)*w,yy=((y-t*(.10+a*.11)+1)%1)*w;const d=(.0008+b*.002)*w;c.fillStyle=color(p[3],.2+.63*b);c.beginPath();c.ellipse(xx,yy,d*.5,d,0,0,Math.PI*2);c.fill()}c.restore();
   }
+  if(mode==='fire'||mode==='storm')cinematic(c,w,t,mode);
   drawOverlay(c,w);
 }
 function stop(){epoch++;playing=false;cancelAnimationFrame(raf);video.pause();by('play').textContent='Lire l’aperçu'}
@@ -74,7 +115,7 @@ function lock(on){busy=on;for(const e of document.querySelectorAll('button,input
 function changeArt(newSeed){if(busy)return;stop();if(assetUrl){URL.revokeObjectURL(assetUrl);assetUrl=''}video.removeAttribute('src');video.load();by('media').value='';if(newSeed)seed=(Date.now()^Math.floor(Math.random()*1e8))|0;art();by('start').disabled=true;update();status('Visuel créé.')}
 by('generate').onclick=()=>changeArt(false);by('variant').onclick=()=>changeArt(true);
 by('theme').onchange=()=>{if(kind==='art')changeArt(false)};
-for(const id of ['offsetX','offsetY','motion','titleText','textX','textY','textSize','textColor'])by(id).oninput=update;
+for(const id of ['offsetX','offsetY','motion','titleText','textX','textY','textSize','textColor','intensity'])by(id).oninput=update;
 by('start').onchange=async()=>{stop();try{await seek(startAt());update()}catch(e){status(e.message)}};
 by('media').onchange=async()=>{
   const f=by('media').files[0];if(!f||busy)return;stop();const isVideo=f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v)$/i.test(f.name);
