@@ -118,9 +118,23 @@ by('vid').onclick=async()=>{
     await show(clips,ext);status((ext==='mp4'?'MP4':'WebM')+' prêts : scène entière et quatre clips muets.');
   }catch(e){status('Export impossible : '+e.message+' Essaie 540 px ou Chrome sur ordinateur.')}finally{video.pause();cleanup();lock(false)}
 };
-for(const mode of ['image','video'])by(mode+'Prompt').onclick=async()=>{
-  const idea=by('idea').value.trim()||'une silhouette de dos face à un ciel électrique, ambiance '+by('theme').selectedOptions[0].textContent;
-  const str=mode==='image'?'Crée une illustration carrée haute définition, cinématique et contrastée : '+idea+'. Une scène continue, sans grille, sans cadre, sans filigrane. Prévois que l’image sera découpée exactement au milieu en quatre carrés. Évite de couper les petits détails essentiels aux jointures et assure-toi que chaque quadrant a une composition lisible.'+(by('titleText').value.trim()?' Texte exact et lisible à intégrer : « '+by('titleText').value.trim()+' ».':''):'Anime cette image sur cinq secondes en plan carré 1:1 : '+idea+'. Reste fidèle à la composition et garde le texte, les contours et la silhouette stables. Anime légèrement les nuages, les lumières et les particules. Caméra presque fixe, sans coupe ni transition, sans ajout de texte. Début et fin proches pour faciliter la boucle.';
-  const field=by('prompt');field.hidden=false;field.value=str;try{await navigator.clipboard.writeText(str);status('Prompt copié.')}catch{field.focus();field.select();status('Prompt prêt à copier.')}
+function makePrompt(mode){
+  const idea=by('idea').value.trim(), label=by('titleText').value.trim();
+  if(!idea){status('Écris ta description avant de créer le prompt.');by('idea').focus();return ''}
+  if(mode==='image')return 'Crée cette image :\n'+idea+'\n\nFormat final : carré 1:1, haute définition. Une seule composition continue qui sera découpée en quatre carrés ; ne dessine pas de grille, de bordures ni de filigrane.'+(label?' Intègre ce texte exact : « '+label+' ».':' N’ajoute aucun nom, titre ou texte non demandé.');
+  return 'Anime mon image de référence sur cinq secondes en carré 1:1. Respecte cette description :\n'+idea+'\nGarde la composition, le cadrage et les éventuels textes stables. Un seul plan, pas de grille, pas de transition.';
+}
+async function copyPrompt(mode){
+  const str=makePrompt(mode);if(!str)return;
+  const field=by('prompt');field.hidden=false;field.value=str;
+  try{await navigator.clipboard.writeText(str);status('Prompt copié.')}catch{field.focus();field.select();status('Prompt prêt à copier.')}
+}
+by('imagePrompt').onclick=()=>copyPrompt('image');by('videoPrompt').onclick=()=>copyPrompt('video');
+by('generateAI').onclick=()=>{
+  const str=makePrompt('image');if(!str)return;
+  const field=by('prompt');field.hidden=false;field.value=str;
+  if(str.length>1800){const tab=window.open('https://chatgpt.com/','_blank','noopener,noreferrer');copyPrompt('image');status('Prompt long : colle-le dans ChatGPT s’il n’est pas prérempli.');return}
+  window.open('https://chatgpt.com/?q='+encodeURIComponent(str),'_blank','noopener,noreferrer');
+  status('Si ChatGPT ne préremplit pas la demande, copie le prompt ci-dessous.');
 };
 art();update();
