@@ -27,3 +27,7 @@ GitHub Pages publie le **code source**, pas les notes et tâches que tu saisis :
 - GitHub Pages est un hébergement public pour le code, pas un serveur privé.
 - Le solde affiché est la somme des opérations saisies, pas le solde bancaire réel.
 - Pour une V2 avec IA, il faudra ajouter une source de modèle et gérer les clés et quotas sans les exposer dans le frontend public.
+
+## Atelier bannières
+
+Ouvre **Bannières** depuis Jarvis. Le générateur local crée une composition carrée (ou importe une image/un clip), le navigateur anime l’image, puis exporte la scène entière et quatre carrés dans l’ordre haut gauche, haut droite, bas gauche, bas droite. Choisis 540 px par carré sur mobile. Les PNG et les clips muets sont proposés seuls ou dans un ZIP ; le format vidéo (MP4 ou WebM) dépend du navigateur. Les médias ne sont pas envoyés au serveur. Pour une génération IA sur mesure, copie le prompt intégré dans ChatGPT pour l’image, puis anime-la avec Pika/ComfyUI et réimporte le clip ; la génération externe n’est pas branchée par API.
